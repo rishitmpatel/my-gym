@@ -53,6 +53,24 @@
     );
   }
 
+  function buildRingSvg(percent, valueText, labelText, color) {
+    var pct = Math.max(0, Math.min(100, percent || 0));
+    var r = 27;
+    var c = 2 * Math.PI * r;
+    var offset = Math.round((c - (pct / 100) * c) * 10) / 10;
+    return (
+      '<div class="ring-card">' +
+        '<svg viewBox="0 0 68 68" class="ring-svg">' +
+          '<circle cx="34" cy="34" r="' + r + '" fill="none" stroke="#1E293B" stroke-width="6"/>' +
+          '<circle cx="34" cy="34" r="' + r + '" fill="none" stroke="' + (color || "#22C55E") + '" stroke-width="6" stroke-linecap="round" ' +
+            'stroke-dasharray="' + (Math.round(c * 10) / 10) + '" stroke-dashoffset="' + offset + '" transform="rotate(-90 34 34)"/>' +
+          '<text x="34" y="38" text-anchor="middle" fill="#F1F5F9" font-size="12" font-weight="800">' + valueText + '</text>' +
+        '</svg>' +
+        '<div class="ring-lbl">' + labelText + '</div>' +
+      '</div>'
+    );
+  }
+
   function renderMuscleVolumeBars(counts) {
     var targets = {
       Chest: 10, Back: 10, Shoulders: 8, Quads: 10, Hamstrings: 8, Glutes: 8, Biceps: 6, Triceps: 6, Core: 8
@@ -73,6 +91,7 @@
 
   window.MyGym.Charts = {
     buildLineSvg: buildLineSvg,
+    buildRingSvg: buildRingSvg,
     renderMuscleVolumeBars: renderMuscleVolumeBars
   };
 })();

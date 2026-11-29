@@ -23,12 +23,12 @@ context.window = context;
 context.globalThis = context;
 vm.createContext(context);
 
-for (const file of ["js/equipment.js", "js/exercises.js", "js/programs.js", "js/storage.js", "js/engine.js"]) {
+for (const file of ["js/equipment.js", "js/exercises.js", "js/programs.js", "js/storage.js", "js/engine.js", "js/charts.js", "js/animations.js"]) {
   const code = fs.readFileSync(path.join(wwwDir, file), "utf8");
   vm.runInContext(code, context, { filename: file });
 }
 
-const { Storage, Engine } = context.MyGym;
+const { Storage, Engine, Charts, Animations, EXERCISES } = context.MyGym;
 
 // 1. Default state & nutrition math
 let state = Storage.getDefaultState();
@@ -98,4 +98,15 @@ assert.equal(patchRes.state.coach.calorieAdjust, -100);
 assert.equal(patchRes.state.coach.exerciseSwaps.vr1_chest_press, "flat_db_press");
 assert.equal(patchRes.state.workouts.length, 1, "Workout history must remain intact");
 
-console.log("ALL ENGINE UNIT TESTS PASSED!");
+// 7. Verify all 40 exercise animations & muscle maps + ring chart
+for (const ex of EXERCISES) {
+  assert.ok(Animations.EXERCISE_ANIM_MAP[ex.id], `Missing animation map for ${ex.id}`);
+  const animHtml = Animations.renderExerciseAnimation(ex.id, { paused: false, slow: true, phase: "auto" });
+  assert.ok(animHtml.includes("<svg") && animHtml.includes("anim-svg"), `Invalid animation SVG for ${ex.id}`);
+  const muscleHtml = Animations.renderMuscleMapSvg(ex.primaryMuscle, ex.secondaryMuscles);
+  assert.ok(muscleHtml.includes("<svg") && muscleHtml.includes("FRONT") && muscleHtml.includes("BACK"), `Invalid muscle map SVG for ${ex.id}`);
+}
+const ringHtml = Charts.buildRingSvg(75, "3/4", "Weekly", "#22C55E");
+assert.ok(ringHtml.includes("<svg") && ringHtml.includes("3/4"));
+
+console.log("ALL ENGINE & ANIMATION UNIT TESTS PASSED!");

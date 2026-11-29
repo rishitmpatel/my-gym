@@ -75,7 +75,17 @@ def main():
         if cf not in ex_ids:
             errors.append(f"programs.js references unknown cardioFinisher ID: {cf}")
 
-    # 5. Check index.html script src paths exist
+    # 5. Check animations.js covers every exercise ID in exercises.js
+    anim_path = os.path.join(WWW, "js", "animations.js")
+    if not os.path.isfile(anim_path):
+        errors.append("Missing animations.js")
+    else:
+        anim_src = read_text(anim_path)
+        for ex_id in sorted(ex_ids):
+            if f"{ex_id}:" not in anim_src:
+                errors.append(f"animations.js EXERCISE_ANIM_MAP missing exercise ID: {ex_id}")
+
+    # 6. Check index.html script src paths exist
     html = read_text(os.path.join(WWW, "index.html"))
     for src in re.findall(r'<script\s+src="([^"]+)"', html):
         fp = os.path.join(WWW, src.replace("/", os.sep))
