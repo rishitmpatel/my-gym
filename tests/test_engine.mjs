@@ -62,7 +62,7 @@ state = doneRes.state;
 assert.equal(state.workouts.length, 1);
 assert.equal(state.coach.currentDayIndex, 1);
 const nextChestRx = Engine.getTargetPrescription("vr1_chest_press", state, "normal");
-assert.equal(nextChestRx.targetWeightLbs, startW + 10, "Hitting maxReps across sets should progress weight next workout");
+assert.equal(nextChestRx.targetWeightLbs, startW + 20, "Hitting maxReps at calibrated 40 lb should progress to 50 lb next workout");
 
 // 4. Readiness modifiers
 const tiredRx = Engine.getTargetPrescription("vr1_chest_press", state, "tired");
