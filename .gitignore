@@ -1,0 +1,21 @@
+# Raw gym photo archives (already processed into android/app/src/main/assets/www/images/equipment/)
+Gym teminat plan-20261129T131153Z-1-001/
+*.zip
+
+# Android & Gradle build outputs
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+.gradle/
+build/
+
+# IDE & OS files
+.idea/
+*.iml
+.vscode/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+dist/

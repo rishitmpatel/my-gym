@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Emerald circular aura -->
+    <path
+        android:fillColor="#16A34A"
+        android:fillAlpha="0.22"
+        android:pathData="M54,54m-36,0a36,36 0,1 1,72 0a36,36 0,1 1,-72 0" />
+    <!-- Dumbbell bar -->
+    <path
+        android:fillColor="#22C55E"
+        android:pathData="M34,51 L74,51 L74,57 L34,57 Z" />
+    <!-- Left plates -->
+    <path
+        android:fillColor="#22C55E"
+        android:pathData="M24,41 L30,41 L30,67 L24,67 Z" />
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M31,37 L37,37 L37,71 L31,71 Z" />
+    <!-- Right plates -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M71,37 L77,37 L77,71 L71,71 Z" />
+    <path
+        android:fillColor="#22C55E"
+        android:pathData="M78,41 L84,41 L84,67 L78,67 Z" />
+</vector>

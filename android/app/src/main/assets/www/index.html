@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B0F17" />
+  <title>MyGym Coach</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <header class="top-bar">
+      <div class="brand">
+        <div class="brand-dot"></div>
+        <div>
+          <div class="brand-title">MyGym Coach</div>
+          <div id="topSubtitle" class="brand-sub">Offline Body Recomp Coach</div>
+        </div>
+      </div>
+      <div id="phaseBadge" class="pill pill-emerald">Week 1</div>
+    </header>
+
+    <main id="mainContent" class="main-content"></main>
+
+    <!-- Floating Rest Timer -->
+    <div id="restTimerBar" class="rest-timer hidden">
+      <div class="rest-info">
+        <span class="rest-label">REST TIMER</span>
+        <span id="restCountdown" class="rest-time">01:30</span>
+      </div>
+      <div class="rest-actions">
+        <button class="btn-mini" onclick="window.MyGymApp.adjustTimer(-15)">-15s</button>
+        <button class="btn-mini" onclick="window.MyGymApp.adjustTimer(15)">+15s</button>
+        <button class="btn-mini btn-mini-accent" onclick="window.MyGymApp.stopTimer()">Skip</button>
+      </div>
+    </div>
+
+    <nav class="bottom-nav" aria-label="Primary Navigation">
+      <button class="nav-btn active" data-tab="coach" onclick="window.MyGymApp.switchTab('coach')">
+        <span class="nav-ico">🏋️</span>
+        <span class="nav-lbl">Coach</span>
+      </button>
+      <button class="nav-btn" data-tab="workout" onclick="window.MyGymApp.switchTab('workout')">
+        <span class="nav-ico">⚡</span>
+        <span class="nav-lbl">Workout</span>
+      </button>
+      <button class="nav-btn" data-tab="guide" onclick="window.MyGymApp.switchTab('guide')">
+        <span class="nav-ico">📸</span>
+        <span class="nav-lbl">Gym Guide</span>
+      </button>
+      <button class="nav-btn" data-tab="progress" onclick="window.MyGymApp.switchTab('progress')">
+        <span class="nav-ico">📈</span>
+        <span class="nav-lbl">Progress</span>
+      </button>
+      <button class="nav-btn" data-tab="sync" onclick="window.MyGymApp.switchTab('sync')">
+        <span class="nav-ico">📡</span>
+        <span class="nav-lbl">Sync</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Modal Backdrop -->
+  <div id="modalOverlay" class="modal-overlay hidden" onclick="window.MyGymApp.onBackdropClick(event)">
+    <div id="modalSheet" class="modal-sheet"></div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="js/equipment.js"></script>
+  <script src="js/exercises.js"></script>
+  <script src="js/programs.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
