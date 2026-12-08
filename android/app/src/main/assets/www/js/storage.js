@@ -57,14 +57,35 @@
     return out;
   }
 
+  function migrateState(rawState) {
+    var base = getDefaultState();
+    var merged = rawState && typeof rawState === "object" ? deepMerge(base, rawState) : base;
+
+    if (merged.activeSession && Array.isArray(merged.activeSession.items) && window.MyGym.Engine && typeof window.MyGym.Engine.getExerciseMap === "function") {
+      var exMap = window.MyGym.Engine.getExerciseMap();
+      merged.activeSession.items.forEach(function (item) {
+        var ex = exMap[item.exerciseId];
+        if (!ex || !ex.weightStackLbs || !ex.weightStackLbs.length || !Array.isArray(item.sets)) return;
+        item.sets.forEach(function (s) {
+          if (!s.done && typeof s.weightLbs === "number") {
+            s.weightLbs = window.MyGym.Engine.snapToExerciseWeight(ex, s.weightLbs);
+          }
+        });
+      });
+    }
+
+    merged.version = 3;
+    return merged;
+  }
+
   function loadState() {
     try {
       var raw = window.localStorage ? window.localStorage.getItem(STORAGE_KEY) : null;
-      if (!raw) return getDefaultState();
+      if (!raw) return migrateState(getDefaultState());
       var parsed = JSON.parse(raw);
-      return deepMerge(getDefaultState(), parsed);
+      return migrateState(parsed);
     } catch (e) {
-      return getDefaultState();
+      return migrateState(getDefaultState());
     }
   }
 
@@ -88,6 +109,7 @@
   window.MyGym.Storage = {
     STORAGE_KEY: STORAGE_KEY,
     getDefaultState: getDefaultState,
+    migrateState: migrateState,
     loadState: loadState,
     saveState: saveState,
     resetAllState: resetAllState

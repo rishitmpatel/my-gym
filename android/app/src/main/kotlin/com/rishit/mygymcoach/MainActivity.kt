@@ -1,15 +1,23 @@
 package com.rishit.mygymcoach
 
+import android.Manifest
 import android.annotation.SuppressLint
+import android.app.AlarmManager
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -22,16 +30,27 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.webkit.WebViewAssetLoader
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var pendingTimerRunnable: Runnable? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        RestTimerReceiver.ensureChannel(this)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1001)
+            }
+        }
 
         WindowCompat.setDecorFitsSystemWindows(window, true)
         window.statusBarColor = Color.parseColor("#0B0F17")
@@ -142,6 +161,69 @@ class MainActivity : AppCompatActivity() {
                     window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 }
             }
+        }
+
+        @JavascriptInterface
+        fun scheduleRestNotification(delaySec: Int, exerciseName: String) {
+            val safeDelayMs = delaySec.coerceAtLeast(1) * 1000L
+            val token = System.currentTimeMillis()
+            cancelInternalTimers()
+            RestTimerReceiver.setActiveToken(context, token)
+
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val pi = buildTimerPendingIntent(exerciseName, token)
+            val triggerAt = SystemClock.elapsedRealtime() + safeDelayMs
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pi)
+                } else {
+                    alarmManager.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pi)
+                }
+            } catch (_: Exception) {
+            }
+
+            val runnable = Runnable {
+                RestTimerReceiver.showNotification(context, exerciseName, token)
+            }
+            pendingTimerRunnable = runnable
+            mainHandler.postDelayed(runnable, safeDelayMs)
+        }
+
+        @JavascriptInterface
+        fun cancelRestNotification() {
+            RestTimerReceiver.setActiveToken(context, 0L)
+            cancelInternalTimers()
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.cancel(RestTimerReceiver.NOTIFICATION_ID)
+        }
+
+        private fun cancelInternalTimers() {
+            pendingTimerRunnable?.let { mainHandler.removeCallbacks(it) }
+            pendingTimerRunnable = null
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val existing = PendingIntent.getBroadcast(
+                context,
+                RestTimerReceiver.NOTIFICATION_ID,
+                Intent(context, RestTimerReceiver::class.java),
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+            )
+            if (existing != null) {
+                alarmManager.cancel(existing)
+                existing.cancel()
+            }
+        }
+
+        private fun buildTimerPendingIntent(exerciseName: String, token: Long): PendingIntent {
+            val intent = Intent(context, RestTimerReceiver::class.java).apply {
+                putExtra(RestTimerReceiver.EXTRA_EXERCISE_NAME, exerciseName)
+                putExtra(RestTimerReceiver.EXTRA_TOKEN, token)
+            }
+            return PendingIntent.getBroadcast(
+                context,
+                RestTimerReceiver.NOTIFICATION_ID,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
         }
     }
 }

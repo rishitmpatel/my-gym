@@ -40,7 +40,7 @@
             "db_goblet_squat",
             "vr1_leg_extension",
             "leg_press_calf_press",
-            "vertical_knee_raise"
+            "side_plank"
           ],
           cardioFinisher: "cardio_arc_total",
           cardioMinutes: 12
@@ -56,8 +56,8 @@
             "incline_db_press",
             "vr1_chest_press",
             "db_lateral_raise",
-            "pushup_bar_pushup",
-            "ez_skull_crusher",
+            "flat_db_fly",
+            "flat_db_tricep_ext",
             "front_plank"
           ],
           cardioFinisher: "cardio_treadmill_incline",
@@ -73,7 +73,7 @@
           exercises: [
             "vr1_pulldown",
             "chest_supported_db_row",
-            "db_pullover",
+            "one_arm_db_row",
             "incline_rear_delt_fly",
             "db_hammer_curl",
             "ez_bar_curl"
@@ -94,7 +94,7 @@
             "db_reverse_lunge",
             "vr1_leg_curl",
             "vr1_leg_extension",
-            "decline_bench_crunch",
+            "bird_dog",
             "dead_bug"
           ],
           cardioFinisher: "cardio_arc_lower",
@@ -141,7 +141,7 @@
             "db_goblet_squat",
             "vr1_leg_extension",
             "leg_press_calf_press",
-            "vertical_knee_raise"
+            "side_plank"
           ],
           cardioFinisher: "cardio_arc_total",
           cardioMinutes: 12
@@ -156,10 +156,10 @@
           exercises: [
             "incline_db_press",
             "chest_supported_db_row",
-            "pushup_bar_pushup",
+            "flat_db_press",
             "db_lateral_raise",
             "db_hammer_curl",
-            "ez_skull_crusher"
+            "flat_db_tricep_ext"
           ],
           cardioFinisher: "cardio_rower_intervals",
           cardioMinutes: 12
@@ -176,7 +176,7 @@
             "db_rdl",
             "db_reverse_lunge",
             "vr1_leg_extension",
-            "decline_bench_crunch",
+            "bird_dog",
             "front_plank"
           ],
           cardioFinisher: "cardio_treadmill_incline",
@@ -205,7 +205,7 @@
             "vr1_pulldown",
             "vr1_leg_curl",
             "db_lateral_raise",
-            "vertical_knee_raise"
+            "side_plank"
           ],
           cardioFinisher: "cardio_treadmill_incline",
           cardioMinutes: 15
@@ -232,16 +232,16 @@
           id: "fb3_d3",
           dayNumber: 3,
           title: "Full Body C (Posterior & Sculpt)",
-          subtitle: "RDL, Push-Ups, Supported Row, Quads & Abs",
+          subtitle: "RDL, Flat DB Press, Supported Row, Quads & Abs",
           estMinutes: 60,
           warmup: "4 min Concept2 RowErg",
           exercises: [
             "db_rdl",
             "vr1_leg_extension",
-            "pushup_bar_pushup",
+            "flat_db_press",
             "chest_supported_db_row",
             "db_oh_tricep_ext",
-            "decline_bench_crunch"
+            "bird_dog"
           ],
           cardioFinisher: "cardio_rower_intervals",
           cardioMinutes: 12

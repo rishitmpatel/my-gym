@@ -36,6 +36,25 @@ def main():
             elif sz > 200 * 1024:
                 errors.append(f"Equipment image too large ({sz} bytes): {p}")
 
+    # 1b. Verify all 10 generated form guide images exist, non-empty, and < 150 KB
+    forms_dir = os.path.join(WWW, "images", "forms")
+    expected_forms = [
+        "incline_db_press.jpg", "flat_db_press.jpg", "olympic_bench_press.jpg",
+        "pushup_bar_pushup.jpg", "captains_chair_dips.jpg", "one_arm_db_row.jpg",
+        "chest_supported_db_row.jpg", "db_pullover.jpg", "seated_db_shoulder_press.jpg",
+        "db_lateral_raise.jpg"
+    ]
+    for fimg in expected_forms:
+        p = os.path.join(forms_dir, fimg)
+        if not os.path.isfile(p):
+            errors.append(f"Missing form guide image: {p}")
+        else:
+            sz = os.path.getsize(p)
+            if sz == 0:
+                errors.append(f"Empty form guide image: {p}")
+            elif sz > 150 * 1024:
+                errors.append(f"Form guide image too large ({sz} bytes): {p}")
+
     # 2. Check equipment.js image references and IDs
     eq_src = read_text(os.path.join(WWW, "js", "equipment.js"))
     eq_ids = set(re.findall(r'id:\s*"([a-z0-9_]+)"', eq_src))
@@ -49,8 +68,15 @@ def main():
     # 3. Check exercises.js equipmentId, secondaryEquipmentId, and swaps
     ex_src = read_text(os.path.join(WWW, "js", "exercises.js"))
     ex_ids = set(re.findall(r'\n\s*id:\s*"([a-z0-9_]+)"', ex_src))
-    if len(ex_ids) < 30:
-        errors.append(f"Expected >=30 exercises in exercises.js, found {len(ex_ids)}")
+    if len(ex_ids) < 45:
+        errors.append(f"Expected >=45 exercises in exercises.js, found {len(ex_ids)}")
+
+    risk_count = len(re.findall(r'safetyRisk:\s*"(low|moderate|high)"', ex_src))
+    note_count = len(re.findall(r'healthSafetyNote:\s*"', ex_src))
+    if risk_count != len(ex_ids):
+        errors.append(f"Expected {len(ex_ids)} safetyRisk fields in exercises.js, found {risk_count}")
+    if note_count != len(ex_ids):
+        errors.append(f"Expected {len(ex_ids)} healthSafetyNote fields in exercises.js, found {note_count}")
 
     for eq_ref in re.findall(r'equipmentId:\s*"([a-z0-9_]+)"', ex_src):
         if eq_ref not in eq_ids:
@@ -94,16 +120,17 @@ def main():
 
     # 6. Check Android files exist and contain required bindings
     kt_path = os.path.join(ROOT, "android", "app", "src", "main", "kotlin", "com", "rishit", "mygymcoach", "MainActivity.kt")
+    receiver_path = os.path.join(ROOT, "android", "app", "src", "main", "kotlin", "com", "rishit", "mygymcoach", "RestTimerReceiver.kt")
     manifest_path = os.path.join(ROOT, "android", "app", "src", "main", "AndroidManifest.xml")
     gradle_path = os.path.join(ROOT, "android", "app", "build.gradle.kts")
 
-    for p in (kt_path, manifest_path, gradle_path):
+    for p in (kt_path, receiver_path, manifest_path, gradle_path):
         if not os.path.isfile(p):
             errors.append(f"Missing Android file: {p}")
 
     if os.path.isfile(kt_path):
         kt = read_text(kt_path)
-        for token in ("WebViewAssetLoader", "AndroidBridge", "handleAndroidBack", "appassets.androidplatform.net"):
+        for token in ("WebViewAssetLoader", "AndroidBridge", "handleAndroidBack", "appassets.androidplatform.net", "scheduleRestNotification", "cancelRestNotification"):
             if token not in kt:
                 errors.append(f"MainActivity.kt missing required token: {token}")
 
@@ -111,6 +138,8 @@ def main():
         mf = read_text(manifest_path)
         if "android.permission.INTERNET" in mf:
             errors.append("AndroidManifest.xml must remain 100% offline (no INTERNET permission)")
+        if "POST_NOTIFICATIONS" not in mf or "RestTimerReceiver" not in mf:
+            errors.append("AndroidManifest.xml missing POST_NOTIFICATIONS or RestTimerReceiver")
 
     if errors:
         print("VERIFICATION FAILED:")
@@ -118,7 +147,7 @@ def main():
             print(" -", e)
         sys.exit(1)
 
-    print(f"VERIFICATION PASSED: {len(expected_images)} photos, {len(eq_ids)} equipment items, {len(ex_ids)} exercises, Android shell verified.")
+    print(f"VERIFICATION PASSED: {len(expected_images)} gear photos, {len(expected_forms)} form guides, {len(eq_ids)} equipment items, {len(ex_ids)} exercises, Android shell verified.")
 
 
 if __name__ == "__main__":

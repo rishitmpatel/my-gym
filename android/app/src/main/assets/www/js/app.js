@@ -16,6 +16,8 @@
   var reportDays = 14;
   var timerRemaining = 0;
   var timerTotal = 0;
+  var timerEndTimeMs = 0;
+  var timerExerciseName = "";
   var timerInterval = null;
   var sessionClockInterval = null;
   var lastBackTap = 0;
@@ -102,36 +104,77 @@
     }
   }
 
-  function startTimer(sec) {
+  function scheduleNativeRestNotification(sec, exName) {
+    if (hasBridge() && typeof window.AndroidBridge.scheduleRestNotification === "function") {
+      try {
+        window.AndroidBridge.scheduleRestNotification(Math.max(1, Math.round(sec)), exName || "");
+      } catch (e) {}
+    }
+  }
+
+  function cancelNativeRestNotification() {
+    if (hasBridge() && typeof window.AndroidBridge.cancelRestNotification === "function") {
+      try {
+        window.AndroidBridge.cancelRestNotification();
+      } catch (e) {}
+    }
+  }
+
+  function syncTimerFromClock() {
+    if (!timerEndTimeMs || timerEndTimeMs <= 0) return;
+    var overdueMs = Date.now() - timerEndTimeMs;
+    var rem = Math.max(0, Math.ceil(-overdueMs / 1000));
+    timerRemaining = rem;
+    if (rem <= 0) {
+      var wasVisible = typeof document === "undefined" ? true : !document.hidden;
+      stopTimer(true);
+      if (wasVisible && overdueMs <= 2500) {
+        cancelNativeRestNotification();
+        triggerAlert();
+      }
+      if (wasVisible) {
+        showToast("Rest complete — start your next set!");
+      }
+    } else {
+      renderTimerBar();
+    }
+  }
+
+  function startTimer(sec, exName) {
     if (!sec || sec <= 0) return;
     timerRemaining = sec;
     timerTotal = sec;
+    timerExerciseName = exName || "";
+    timerEndTimeMs = Date.now() + sec * 1000;
     renderTimerBar();
+    scheduleNativeRestNotification(sec, timerExerciseName);
     clearInterval(timerInterval);
-    timerInterval = setInterval(function () {
-      timerRemaining--;
-      if (timerRemaining <= 0) {
-        stopTimer();
-        triggerAlert();
-        showToast("Rest complete — start your next set!");
-      } else {
-        renderTimerBar();
-      }
-    }, 1000);
+    timerInterval = setInterval(syncTimerFromClock, 250);
   }
 
   function adjustTimer(delta) {
-    timerRemaining = Math.max(0, timerRemaining + delta);
-    if (timerRemaining > timerTotal) timerTotal = timerRemaining;
-    if (timerRemaining === 0) stopTimer();
-    else renderTimerBar();
+    if (!timerEndTimeMs || timerEndTimeMs <= 0) return;
+    timerEndTimeMs += delta * 1000;
+    var rem = Math.max(0, Math.ceil((timerEndTimeMs - Date.now()) / 1000));
+    timerRemaining = rem;
+    if (rem > timerTotal) timerTotal = rem;
+    if (rem <= 0) {
+      stopTimer(false);
+    } else {
+      scheduleNativeRestNotification(rem, timerExerciseName);
+      renderTimerBar();
+    }
   }
 
-  function stopTimer() {
+  function stopTimer(completedNaturally) {
     clearInterval(timerInterval);
     timerInterval = null;
+    timerEndTimeMs = 0;
     timerRemaining = 0;
     timerTotal = 0;
+    if (!completedNaturally) {
+      cancelNativeRestNotification();
+    }
     renderTimerBar();
   }
 
@@ -193,6 +236,7 @@
       btn.classList.toggle("active", btn.getAttribute("data-tab") === tab);
     });
     render();
+    syncTimerFromClock();
     window.scrollTo(0, 0);
   }
 
@@ -354,7 +398,8 @@
 
     var headerCard =
       '<div class="card card-highlight">' +
-        '<div class="small muted" style="margin-bottom:10px;"><strong>Warm-up:</strong> ' + esc(sess.warmupText) + '</div>' +
+        '<div class="small muted" style="margin-bottom:6px;"><strong>Warm-up:</strong> ' + esc(sess.warmupText) + '</div>' +
+        '<div class="breath-cue" style="margin-bottom:10px;">🫁 <strong>Breathing Rule:</strong> Never hold your breath on heavy reps — exhale as you push/pull, inhale on the slow return.</div>' +
         '<div class="btn-row">' +
           '<button class="btn btn-sm ' + (sess.warmupDone ? "btn-primary" : "") + '" onclick="window.MyGymApp.toggleWarmup()">' + (sess.warmupDone ? "✓ Warm-Up Done" : "Mark Warm-Up Done") + '</button>' +
           '<button class="btn btn-sm btn-danger" onclick="window.MyGymApp.cancelActiveWorkout()">Discard</button>' +
@@ -365,17 +410,26 @@
       var ex = exMap[it.exerciseId];
       if (!ex) return "";
       var eq = eqMap[ex.equipmentId];
+      var animInfo = (Animations.EXERCISE_ANIM_MAP && Animations.EXERCISE_ANIM_MAP[ex.id]) || null;
       var allDone = it.sets.every(function (s) { return s.done; });
-      var stepDisplay = unit === "kg" ? (ex.stepLbs >= 10 ? 5 : 2.5) : (ex.stepLbs || 5);
+      var loadLabel = ex.loadMode === "dumbbell_each"
+        ? "Weight = EACH dumbbell (pair)"
+        : ex.loadMode === "dumbbell_single"
+          ? "1 Dumbbell (both hands)"
+          : ex.loadMode === "dumbbell_unilateral"
+            ? "1 Dumbbell (each side)"
+            : ex.loadMode === "barbell_total"
+              ? "Bar + plates total"
+              : esc(eq ? eq.name : "");
       var warmupTxt = (it.warmups && it.warmups.length)
-        ? '<div class="dim">Warm-up: ' + it.warmups.map(function (w) { return Engine.formatWeight(w.weightLbs, unit, ex.loadMode) + ' × ' + w.reps; }).join(", ") + '</div>'
+        ? '<div class="dim">Warm-up: ' + it.warmups.map(function (w) { return Engine.formatWeight(w.weightLbs, unit, ex.loadMode, ex) + ' × ' + w.reps; }).join(", ") + '</div>'
         : "";
 
       var rowsHtml = it.sets.map(function (s, sIdx) {
-        var dispW = Engine.toDisplayWeight(s.weightLbs, unit);
+        var dispW = Engine.toDisplayWeightForExercise(ex, s.weightLbs, unit);
         var isLoadable = ex.loadMode !== "bodyweight" && ex.loadMode !== "timed";
         var weightControl = isLoadable
-          ? '<div class="stepper"><button onclick="window.MyGymApp.stepSetWeight(' + idx + ',' + sIdx + ',-' + stepDisplay + ')">−</button><span>' + dispW + uLbl + '</span><button onclick="window.MyGymApp.stepSetWeight(' + idx + ',' + sIdx + ',' + stepDisplay + ')">+</button></div>'
+          ? '<div class="stepper"><button onclick="window.MyGymApp.stepSetWeight(' + idx + ',' + sIdx + ',-1)">−</button><span>' + dispW + uLbl + '</span><button onclick="window.MyGymApp.stepSetWeight(' + idx + ',' + sIdx + ',1)">+</button></div>'
           : '<div class="small muted" style="text-align:center;">' + (ex.loadMode === "timed" ? "Timed" : "BW") + '</div>';
 
         var repLbl = ex.loadMode === "timed" ? "s" : "";
@@ -406,7 +460,7 @@
           '<div class="ex-head">' +
             '<div style="flex:1;">' +
               '<div style="font-weight:800;font-size:15.5px;">' + esc(ex.name) + '</div>' +
-              '<div class="dim">' + esc(ex.primaryMuscle) + ' • Target ' + ex.minReps + '–' + ex.maxReps + (ex.loadMode === "timed" ? 's' : ' reps') + ' • ' + (ex.loadMode === "dumbbell_each" ? "Weight = EACH hand" : ex.loadMode === "barbell_total" ? "Bar + plates total" : esc(eq ? eq.name : "")) + '</div>' +
+              '<div class="dim">' + esc(ex.primaryMuscle) + ' • Target ' + ex.minReps + '–' + ex.maxReps + (ex.loadMode === "timed" ? 's' : ' reps') + ' • ' + loadLabel + '</div>' +
               warmupTxt +
             '</div>' +
             '<div class="ex-preview-pair">' +
@@ -415,9 +469,10 @@
             '</div>' +
           '</div>' +
           '<div class="coach-reason">' + esc(it.coachReason) + '</div>' +
+          (animInfo && animInfo.breath ? '<div class="breath-cue">🫁 <strong>Breathing:</strong> ' + esc(animInfo.breath) + '</div>' : '') +
           (it.calibrationBanner ? '<div class="calibration-note">' + esc(it.calibrationBanner) + '</div>' : '') +
           '<div class="btn-row">' +
-            '<button class="btn btn-sm btn-cyan" onclick="window.MyGymApp.openExerciseGuide(\'' + ex.id + '\', \'anim\')">🎬 Watch Form</button>' +
+            '<button class="btn btn-sm btn-cyan" onclick="window.MyGymApp.openExerciseGuide(\'' + ex.id + '\', \'anim\')">🎬 Form Guide</button>' +
             '<button class="btn btn-sm" onclick="window.MyGymApp.openSwapModal(' + idx + ')">🔄 Busy?</button>' +
             '<button class="btn btn-sm" onclick="window.MyGymApp.addExtraSet(' + idx + ')">+ Set</button>' +
           '</div>' +
@@ -475,7 +530,7 @@
 
     var cats = [
       { id: "all", label: "All Gear (" + EQUIPMENT.length + ")" },
-      { id: "exercises", label: "🎬 Animations (" + EXERCISES.length + ")" },
+      { id: "exercises", label: "🎬 Form Guides (" + EXERCISES.length + ")" },
       { id: "machine", label: "VR1 Machines" },
       { id: "freeweight", label: "Weights & Benches" },
       { id: "cardio", label: "Cardio" },
@@ -485,12 +540,18 @@
     var bodyHtml = "";
     if (guideFilter === "exercises") {
       bodyHtml = '<div class="eq-grid">' + filteredEx.map(function (ex) {
+        var riskBadge = ex.safetyRisk === "high"
+          ? '<span class="pill pill-coral" style="margin-top:4px;align-self:flex-start;">⚠️ High Caution</span>'
+          : ex.safetyRisk === "moderate"
+            ? '<span class="pill pill-amber" style="margin-top:4px;align-self:flex-start;">⚡ Form Caution</span>'
+            : '';
         return (
           '<div class="eq-card" onclick="window.MyGymApp.openExerciseGuide(\'' + ex.id + '\', \'anim\')">' +
             '<div style="padding:8px 8px 0;">' + Animations.renderMiniDemo(ex.id).replace('class="anim-stage mini-stage"', 'class="anim-stage"') + '</div>' +
             '<div class="eq-card-body">' +
               '<div class="eq-name">' + esc(ex.name) + '</div>' +
-              '<div class="dim">' + esc(ex.primaryMuscle) + ' • Tap to animate</div>' +
+              '<div class="dim">' + esc(ex.primaryMuscle) + ' • Tap for form</div>' +
+              riskBadge +
             '</div>' +
           '</div>'
         );
@@ -511,8 +572,8 @@
 
     return (
       '<div class="card">' +
-        '<div class="card-title">Visual Form Studio & Gym Gear <span class="pill pill-emerald">40 Animations</span></div>' +
-        '<p class="small muted" style="margin:0 0 10px;">Tap any machine photo or switch to <strong>Animations</strong> to watch step-by-step form demos & muscle maps.</p>' +
+        '<div class="card-title">Visual Form Studio & Gym Gear <span class="pill pill-emerald">' + EXERCISES.length + ' Guides</span></div>' +
+        '<p class="small muted" style="margin:0 0 10px;">Tap any machine photo or switch to <strong>Form Guides</strong> to see step-by-step form demos, safety notes & muscle maps.</p>' +
         '<input type="text" placeholder="Search machine, exercise, muscle..." value="' + esc(guideQuery) + '" oninput="window.MyGymApp.setGuideQuery(this.value)" style="margin-bottom:10px;"/>' +
         '<div class="chip-row">' +
           cats.map(function (c) {
@@ -559,7 +620,7 @@
       return (
         '<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--border);font-size:13.5px;">' +
           '<span>' + esc(ex.name) + '</span>' +
-          '<strong style="color:var(--emerald);">' + Engine.formatWeight(pr.prWeightLbs, unit, ex.loadMode) + '</strong>' +
+          '<strong style="color:var(--emerald);">' + Engine.formatWeight(pr.prWeightLbs, unit, ex.loadMode, ex) + '</strong>' +
         '</div>'
       );
     }).join("");
@@ -663,8 +724,10 @@
       '</div>' +
       '<div class="card">' +
         '<div class="card-title">Full Data Backup</div>' +
+        '<p class="dim" style="margin:0 0 8px;">Copy or share your JSON backup anytime so your workout logs and PRs are never lost across app updates.</p>' +
         '<div class="btn-row">' +
-          '<button class="btn btn-sm" onclick="window.MyGymApp.exportFullBackup()">Export JSON Backup</button>' +
+          '<button class="btn btn-sm btn-primary" onclick="window.MyGymApp.copyFullBackup()">📋 Copy Backup JSON</button>' +
+          '<button class="btn btn-sm" onclick="window.MyGymApp.exportFullBackup()">📤 Share Backup</button>' +
           '<button class="btn btn-sm" onclick="window.MyGymApp.openImportBackupModal()">Restore Backup</button>' +
           '<button class="btn btn-sm btn-danger" onclick="window.MyGymApp.confirmResetAll()">Reset All Data</button>' +
         '</div>' +
@@ -677,18 +740,23 @@
     var eq = ex ? Engine.getEquipmentMap()[ex.equipmentId] : null;
     if (!ex) return;
 
+    var animCfg = (Animations.EXERCISE_ANIM_MAP && Animations.EXERCISE_ANIM_MAP[ex.id]) || {};
+    var isIllustrated = Boolean(animCfg.formImage || animCfg.twoPanelSvg);
+
     var stageHtml = "";
     if (studioState.tab === "anim") {
       stageHtml =
         Animations.renderExerciseAnimation(ex.id, studioState) +
-        '<div class="anim-controls">' +
-          '<button class="btn btn-sm ' + (studioState.paused ? "btn-primary" : "") + '" onclick="window.MyGymApp.toggleAnimPause()">' + (studioState.paused ? "▶ Play" : "⏸ Pause") + '</button>' +
-          '<button class="btn btn-sm ' + (studioState.slow ? "btn-cyan" : "") + '" onclick="window.MyGymApp.toggleAnimSlow()">' + (studioState.slow ? "0.5x Slow-Mo ✓" : "0.5x Slow-Mo") + '</button>' +
-          '<button class="chip ' + (studioState.phase === "auto" ? "active" : "") + '" onclick="window.MyGymApp.setAnimPhase(\'auto\')">Auto</button>' +
-          '<button class="chip ' + (studioState.phase === "start" ? "active" : "") + '" onclick="window.MyGymApp.setAnimPhase(\'start\')">1. Start</button>' +
-          '<button class="chip ' + (studioState.phase === "peak" ? "active" : "") + '" onclick="window.MyGymApp.setAnimPhase(\'peak\')">2. Peak</button>' +
-          '<button class="chip ' + (studioState.phase === "return" ? "active" : "") + '" onclick="window.MyGymApp.setAnimPhase(\'return\')">3. Return</button>' +
-        '</div>';
+        (isIllustrated
+          ? ""
+          : '<div class="anim-controls">' +
+              '<button class="btn btn-sm ' + (studioState.paused ? "btn-primary" : "") + '" onclick="window.MyGymApp.toggleAnimPause()">' + (studioState.paused ? "▶ Play" : "⏸ Pause") + '</button>' +
+              '<button class="btn btn-sm ' + (studioState.slow ? "btn-cyan" : "") + '" onclick="window.MyGymApp.toggleAnimSlow()">' + (studioState.slow ? "0.5x Slow-Mo ✓" : "0.5x Slow-Mo") + '</button>' +
+              '<button class="chip ' + (studioState.phase === "auto" ? "active" : "") + '" onclick="window.MyGymApp.setAnimPhase(\'auto\')">Auto</button>' +
+              '<button class="chip ' + (studioState.phase === "start" ? "active" : "") + '" onclick="window.MyGymApp.setAnimPhase(\'start\')">1. Start</button>' +
+              '<button class="chip ' + (studioState.phase === "peak" ? "active" : "") + '" onclick="window.MyGymApp.setAnimPhase(\'peak\')">2. Peak</button>' +
+              '<button class="chip ' + (studioState.phase === "return" ? "active" : "") + '" onclick="window.MyGymApp.setAnimPhase(\'return\')">3. Return</button>' +
+            '</div>');
     } else if (studioState.tab === "muscles") {
       stageHtml = Animations.renderMuscleMapSvg(ex.primaryMuscle, ex.secondaryMuscles);
     } else {
@@ -698,15 +766,23 @@
         : '<div class="muted small">No machine photo needed.</div>';
     }
 
+    var riskCls = ex.safetyRisk === "high" ? "cue-danger" : ex.safetyRisk === "moderate" ? "cue-warn" : "cue-feel";
+    var riskTitle = ex.safetyRisk === "high"
+      ? "🛡️ Health & Safety (⚠️ High Caution)"
+      : ex.safetyRisk === "moderate"
+        ? "🛡️ Health & Safety (⚡ Form Caution)"
+        : "🛡️ Health & Safety (Low Risk)";
+
     openModal(
       '<div class="card-title"><span>' + esc(ex.name) + '</span><button class="btn-mini" onclick="window.MyGymApp.closeModal()">Close</button></div>' +
       '<div class="studio-tabs">' +
-        '<button class="studio-tab ' + (studioState.tab === "anim" ? "active" : "") + '" onclick="window.MyGymApp.setStudioTab(\'anim\')">🎬 Animate</button>' +
+        '<button class="studio-tab ' + (studioState.tab === "anim" ? "active" : "") + '" onclick="window.MyGymApp.setStudioTab(\'anim\')">' + (isIllustrated ? '🖼️ Form Guide' : '🎬 Animate') + '</button>' +
         '<button class="studio-tab ' + (studioState.tab === "muscles" ? "active" : "") + '" onclick="window.MyGymApp.setStudioTab(\'muscles\')">🫀 Muscles</button>' +
         '<button class="studio-tab ' + (studioState.tab === "photo" ? "active" : "") + '" onclick="window.MyGymApp.setStudioTab(\'photo\')">📸 Your Gym</button>' +
       '</div>' +
       stageHtml +
       '<div class="cue-cards">' +
+        '<div class="cue-card ' + riskCls + '"><div class="cue-head">' + riskTitle + '</div><div class="small">' + esc(ex.healthSafetyNote || "Exhale smoothly on effort — never hold your breath.") + '</div></div>' +
         '<div class="cue-card cue-setup"><div class="cue-head">1. Setup</div><div class="small">' + esc(ex.setupCues) + '</div></div>' +
         '<div class="cue-card cue-form"><div class="cue-head">2. Execution</div><div class="small">' + esc(ex.formCues) + '</div></div>' +
         '<div class="cue-card cue-feel"><div class="cue-head">3. Mind-Muscle Feel</div><div class="small">' + esc(ex.feelCue) + '</div></div>' +
@@ -849,13 +925,11 @@
       render();
     },
 
-    stepSetWeight: function (itemIdx, setIdx, deltaDisplay) {
+    stepSetWeight: function (itemIdx, setIdx, direction) {
       var item = state.activeSession.items[itemIdx];
       var s = item.sets[setIdx];
-      var unit = state.profile.unit;
-      var curDisp = Engine.toDisplayWeight(s.weightLbs, unit);
-      var nextDisp = Math.max(0, curDisp + deltaDisplay);
-      s.weightLbs = Engine.fromDisplayWeight(nextDisp, unit);
+      var ex = Engine.getExerciseMap()[item.exerciseId];
+      s.weightLbs = Engine.stepExerciseWeight(ex, s.weightLbs, direction);
       persist();
       render();
     },
@@ -885,7 +959,7 @@
       s.done = !s.done;
       if (s.done) {
         Engine.calibrateRemainingSets(item, setIdx, ex, state.profile.unit);
-        if (item.restSec > 0) startTimer(item.restSec);
+        if (item.restSec > 0) startTimer(item.restSec, ex ? ex.name : "");
       }
       persist();
       render();
@@ -955,7 +1029,12 @@
         swapIds.map(function (id) {
           var alt = exMap[id];
           if (!alt) return "";
-          return '<button class="btn" style="margin-bottom:8px;justify-content:space-between;" onclick="window.MyGymApp.applyExerciseSwap(' + itemIdx + ',\'' + alt.id + '\')"><span>' + esc(alt.name) + '</span><span class="pill pill-cyan">Use</span></button>';
+          var badge = alt.safetyRisk === "high"
+            ? '<span class="pill pill-coral">⚠️ High Caution</span>'
+            : alt.safetyRisk === "moderate"
+              ? '<span class="pill pill-amber">⚡ Caution</span>'
+              : '<span class="pill pill-emerald">✓ Safe</span>';
+          return '<button class="btn" style="margin-bottom:8px;justify-content:space-between;" onclick="window.MyGymApp.applyExerciseSwap(' + itemIdx + ',\'' + alt.id + '\')"><span>' + esc(alt.name) + '</span><span style="display:flex;gap:6px;align-items:center;">' + badge + '<span class="pill pill-cyan">Use</span></span></button>';
         }).join("")
       );
     },
@@ -1134,12 +1213,29 @@
       render();
     },
 
+    copyFullBackup: function () {
+      var json = JSON.stringify(state);
+      if (hasBridge() && typeof window.AndroidBridge.copyToClipboard === "function") {
+        window.AndroidBridge.copyToClipboard("MyGym Backup", json);
+        showToast("Full backup JSON copied!");
+      } else if (navigator.clipboard) {
+        navigator.clipboard.writeText(json).then(function () { showToast("Full backup JSON copied!"); });
+      } else {
+        openModal(
+          '<div class="card-title"><span>Copy Backup JSON</span><button class="btn-mini" onclick="window.MyGymApp.closeModal()">Close</button></div>' +
+          '<textarea readonly>' + esc(json) + '</textarea>'
+        );
+      }
+    },
+
     exportFullBackup: function () {
       var json = JSON.stringify(state);
       if (hasBridge() && typeof window.AndroidBridge.shareText === "function") {
         window.AndroidBridge.shareText("MyGym Coach Backup", json);
-      } else if (navigator.clipboard) {
-        navigator.clipboard.writeText(json).then(function () { showToast("Full backup JSON copied!"); });
+      } else if (navigator.share) {
+        navigator.share({ title: "MyGym Coach Backup", text: json });
+      } else {
+        window.MyGymApp.copyFullBackup();
       }
     },
 
@@ -1155,10 +1251,10 @@
       try {
         var parsed = JSON.parse(document.getElementById("backupRestoreBox").value);
         if (!parsed || !parsed.profile) throw new Error("Invalid");
-        state = parsed;
+        state = Storage.migrateState(parsed);
         persist();
         closeModal();
-        showToast("Backup restored!");
+        showToast("Backup restored & migrated!");
         render();
       } catch (e) {
         showToast("Invalid backup JSON.");
@@ -1202,6 +1298,21 @@
     showToast("Press back again to exit");
     return "handled";
   };
+
+  if (typeof document !== "undefined" && document.addEventListener) {
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) {
+        syncTimerFromClock();
+        updateSessionClock();
+      }
+    });
+  }
+  if (typeof window !== "undefined" && window.addEventListener) {
+    window.addEventListener("focus", function () {
+      syncTimerFromClock();
+      updateSessionClock();
+    });
+  }
 
   render();
   showOnboardingIfNeeded();

@@ -36,6 +36,50 @@
     return Math.round(lbs * 10) / 10;
   }
 
+  function findNearestStackIndex(stack, lbs) {
+    if (!stack || !stack.length) return -1;
+    var bestIdx = 0;
+    var bestDiff = Math.abs(stack[0] - lbs);
+    for (var i = 1; i < stack.length; i++) {
+      var diff = Math.abs(stack[i] - lbs);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestIdx = i;
+      }
+    }
+    return bestIdx;
+  }
+
+  function snapToExerciseWeight(ex, lbs) {
+    if (ex && ex.weightStackLbs && ex.weightStackLbs.length) {
+      var idx = findNearestStackIndex(ex.weightStackLbs, lbs);
+      return ex.weightStackLbs[idx];
+    }
+    return roundToStep(lbs, (ex && ex.stepLbs) || 5);
+  }
+
+  function stepExerciseWeight(ex, currentLbs, direction) {
+    var dir = direction >= 0 ? 1 : -1;
+    if (ex && ex.weightStackLbs && ex.weightStackLbs.length) {
+      var stack = ex.weightStackLbs;
+      var idx = findNearestStackIndex(stack, currentLbs);
+      var nextIdx = Math.max(0, Math.min(stack.length - 1, idx + dir));
+      return stack[nextIdx];
+    }
+    var step = (ex && ex.stepLbs) || 5;
+    return Math.max(0, roundToStep(currentLbs + dir * step, step));
+  }
+
+  function toDisplayWeightForExercise(ex, lbs, unit) {
+    if (unit === "kg" && ex && ex.weightStackLbs && ex.weightStackKg && ex.weightStackLbs.length === ex.weightStackKg.length) {
+      var idx = findNearestStackIndex(ex.weightStackLbs, lbs);
+      if (idx >= 0 && Math.abs(ex.weightStackLbs[idx] - lbs) <= 0.5) {
+        return ex.weightStackKg[idx];
+      }
+    }
+    return toDisplayWeight(lbs, unit);
+  }
+
   function fromDisplayWeight(val, unit) {
     var num = parseFloat(val);
     if (isNaN(num)) return 0;
@@ -43,12 +87,14 @@
     return Math.round(num);
   }
 
-  function formatWeight(lbs, unit, loadMode) {
+  function formatWeight(lbs, unit, loadMode, ex) {
     if (loadMode === "bodyweight") return "Bodyweight";
     if (loadMode === "timed") return "Timed";
     var u = unit === "kg" ? "kg" : "lb";
-    var v = toDisplayWeight(lbs, unit);
+    var v = ex ? toDisplayWeightForExercise(ex, lbs, unit) : toDisplayWeight(lbs, unit);
     if (loadMode === "dumbbell_each") return v + " " + u + " each";
+    if (loadMode === "dumbbell_single") return v + " " + u + " (1 DB)";
+    if (loadMode === "dumbbell_unilateral") return v + " " + u + " (1 DB/side)";
     return v + " " + u;
   }
 
@@ -255,38 +301,39 @@
         }
       } else {
         var step = ex.stepLbs || 5;
+        var minPlate = ex.weightStackLbs && ex.weightStackLbs.length ? ex.weightStackLbs[0] : step;
         if (feel === "too_heavy" || lastMinReps < Math.max(4, ex.minReps - 2)) {
-          targetWeight = Math.max(step, roundToStep(lastW - step, step));
+          targetWeight = Math.max(minPlate, stepExerciseWeight(ex, lastW, -1));
           targetReps = ex.minReps;
-          coachReason = "Lightened by " + formatWeight(step, state.profile.unit, "machine") + " to restore clean form & rep range.";
+          coachReason = "Lightened to " + formatWeight(targetWeight, state.profile.unit, ex.loadMode, ex) + " to restore clean form & rep range.";
         } else if (lastMinReps >= ex.maxReps && feel !== "too_heavy") {
-          targetWeight = lastW + step;
+          targetWeight = stepExerciseWeight(ex, lastW, 1);
           targetReps = ex.minReps;
           coachReason = "Progression! Hit " + ex.maxReps + " reps last time -> +1 step weight, reset to " + ex.minReps + " reps.";
         } else if (feel === "easy") {
           if (lastAvgReps >= ex.maxReps - 1) {
-            targetWeight = lastW + step;
+            targetWeight = stepExerciseWeight(ex, lastW, 1);
             targetReps = ex.minReps;
             coachReason = "Last set felt easy near top of range -> stepped weight up!";
           } else {
-            targetWeight = lastW;
+            targetWeight = snapToExerciseWeight(ex, lastW);
             targetReps = Math.min(ex.maxReps, Math.round(lastAvgReps) + 2);
             coachReason = "Felt easy -> holding weight, jumping +2 reps.";
           }
         } else if (lastMinReps >= ex.minReps) {
-          targetWeight = lastW;
+          targetWeight = snapToExerciseWeight(ex, lastW);
           targetReps = Math.min(ex.maxReps, Math.round(lastAvgReps) + 1);
           coachReason = "Double progression: same weight, push for " + targetReps + " reps.";
         } else {
-          targetWeight = lastW;
+          targetWeight = snapToExerciseWeight(ex, lastW);
           targetReps = ex.minReps;
-          coachReason = "Consolidating " + formatWeight(lastW, state.profile.unit, ex.loadMode) + " until all sets hit " + ex.minReps + "+ reps.";
+          coachReason = "Consolidating " + formatWeight(targetWeight, state.profile.unit, ex.loadMode, ex) + " until all sets hit " + ex.minReps + "+ reps.";
         }
       }
     }
 
     if (override) {
-      if (typeof override.weightLbs === "number") targetWeight = override.weightLbs;
+      if (typeof override.weightLbs === "number") targetWeight = snapToExerciseWeight(ex, override.weightLbs);
       if (typeof override.reps === "number") targetReps = override.reps;
       if (typeof override.sets === "number") baseSets = override.sets;
       if (override.note) coachReason = override.note;
@@ -294,8 +341,9 @@
 
     // Apply Deload
     if (state.coach && state.coach.deloadActive) {
-      if (targetWeight > 0 && ex.stepLbs > 0) {
-        targetWeight = Math.max(ex.stepLbs, roundToStep(targetWeight * 0.85, ex.stepLbs));
+      if (targetWeight > 0 && (ex.stepLbs > 0 || (ex.weightStackLbs && ex.weightStackLbs.length))) {
+        var minDeloadPlate = ex.weightStackLbs && ex.weightStackLbs.length ? ex.weightStackLbs[0] : ex.stepLbs;
+        targetWeight = Math.max(minDeloadPlate, snapToExerciseWeight(ex, targetWeight * 0.85));
       }
       baseSets = Math.max(2, baseSets - 1);
       coachReason = "Deload Week: -15% weight & lighter volume for full recovery.";
@@ -337,7 +385,8 @@
     }
     if (!workingWeightLbs || workingWeightLbs < 35) return [];
     var step = exercise.stepLbs || 5;
-    var w1 = Math.max(step, roundToStep(workingWeightLbs * 0.5, step));
+    var minPlate = exercise.weightStackLbs && exercise.weightStackLbs.length ? exercise.weightStackLbs[0] : step;
+    var w1 = Math.max(minPlate, snapToExerciseWeight(exercise, workingWeightLbs * 0.5));
     if (w1 >= workingWeightLbs) return [];
     return [{ weightLbs: w1, reps: 8, label: "Warm-up Set" }];
   }
@@ -411,25 +460,33 @@
       return item;
     }
 
-    var delta = 0;
+    var deltaDir = 0;
     var reason = "";
     var missedBadly = loggedSet.reps <= Math.max(3, exercise.minReps - 3);
 
     if (loggedSet.feel === "too_heavy" || missedBadly) {
-      delta = -step;
-      reason = "Set " + (setIndex + 1) + " was heavy — lowered remaining sets by " + formatWeight(step, unit, "machine") + " to protect your form.";
+      deltaDir = -1;
     } else if (loggedSet.feel === "easy" && (setIndex === 0 || item.isFirstTime)) {
-      delta = step;
-      reason = "Set " + (setIndex + 1) + " felt easy — bumped remaining sets by +" + formatWeight(step, unit, "machine") + "!";
+      deltaDir = 1;
     }
 
-    if (delta !== 0) {
-      for (var i = setIndex + 1; i < item.sets.length; i++) {
-        if (!item.sets[i].done) {
-          item.sets[i].weightLbs = Math.max(step, loggedSet.weightLbs + delta);
+    if (deltaDir !== 0) {
+      var nextWeight = stepExerciseWeight(exercise, loggedSet.weightLbs, deltaDir);
+      var minPlate = exercise.weightStackLbs && exercise.weightStackLbs.length ? exercise.weightStackLbs[0] : step;
+      nextWeight = Math.max(minPlate, nextWeight);
+      if (nextWeight !== loggedSet.weightLbs) {
+        if (deltaDir < 0) {
+          reason = "Set " + (setIndex + 1) + " was heavy — lowered remaining sets to " + formatWeight(nextWeight, unit, exercise.loadMode, exercise) + " to protect your form.";
+        } else {
+          reason = "Set " + (setIndex + 1) + " felt easy — bumped remaining sets to " + formatWeight(nextWeight, unit, exercise.loadMode, exercise) + "!";
         }
+        for (var i = setIndex + 1; i < item.sets.length; i++) {
+          if (!item.sets[i].done) {
+            item.sets[i].weightLbs = nextWeight;
+          }
+        }
+        item.calibrationBanner = reason;
       }
-      item.calibrationBanner = reason;
     }
     return item;
   }
@@ -450,7 +507,7 @@
       if (!doneSets.length) return;
 
       completedSetsCount += doneSets.length;
-      var mult = ex.loadMode === "dumbbell_each" ? 2 : 1;
+      var mult = (ex.loadMode === "dumbbell_each" || ex.loadMode === "dumbbell_unilateral") ? 2 : 1;
       var bestE1RM = 0;
       var maxWeight = 0;
       var minReps = 999;
@@ -518,7 +575,7 @@
       if (nextRx) {
         progressionSummary.push({
           name: ex.name,
-          nextText: formatWeight(nextRx.targetWeightLbs, next.profile.unit, ex.loadMode) + " × " + nextRx.targetReps + (ex.loadMode === "timed" ? "s" : " reps"),
+          nextText: formatWeight(nextRx.targetWeightLbs, next.profile.unit, ex.loadMode, ex) + " × " + nextRx.targetReps + (ex.loadMode === "timed" ? "s" : " reps"),
           reason: nextRx.coachReason
         });
       }
@@ -753,6 +810,9 @@
     kgToLbs: kgToLbs,
     roundToStep: roundToStep,
     toDisplayWeight: toDisplayWeight,
+    toDisplayWeightForExercise: toDisplayWeightForExercise,
+    snapToExerciseWeight: snapToExerciseWeight,
+    stepExerciseWeight: stepExerciseWeight,
     fromDisplayWeight: fromDisplayWeight,
     formatWeight: formatWeight,
     getPhaseInfo: getPhaseInfo,

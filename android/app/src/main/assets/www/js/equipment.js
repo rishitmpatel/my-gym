@@ -1,6 +1,11 @@
 (function () {
   window.MyGym = window.MyGym || {};
 
+  var CYBEX_VR1_STACK_LBS = [10, 25, 40, 55, 70, 85, 100, 115, 130, 145, 160, 175, 190, 205, 220];
+  var CYBEX_VR1_STACK_KG = [4.5, 11.5, 18.0, 25.0, 31.5, 38.5, 45.0, 52.0, 58.5, 65.5, 72.5, 79.0, 85.5, 93.0, 100.0];
+  window.MyGym.CYBEX_VR1_STACK_LBS = CYBEX_VR1_STACK_LBS;
+  window.MyGym.CYBEX_VR1_STACK_KG = CYBEX_VR1_STACK_KG;
+
   window.MyGym.EQUIPMENT = [
     {
       id: "vr1_chest_press",
@@ -8,13 +13,15 @@
       category: "machine",
       image: "images/equipment/vr1_chest_press.jpg",
       locationTip: "Selectorized stack machine next to the dumbbells & yoga mat.",
-      weightRange: "10 – 250 lb (pin-selected)",
-      stepLbs: 10,
+      weightRange: "10 – 220 lb / 4.5 – 100 kg (15 lb pin jumps)",
+      stepLbs: 15,
+      weightStackLbs: CYBEX_VR1_STACK_LBS,
+      weightStackKg: CYBEX_VR1_STACK_KG,
       muscles: { primary: ["Chest"], secondary: ["Front Shoulders", "Triceps"] },
       setupSteps: [
         "Pull the yellow pin under the seat to adjust seat height so the handles align with your mid-chest (nipple line), NOT your neck.",
         "If your machine has a range-of-motion pin on the upper cam, set it so your hands start just in front of your chest without over-stretching your shoulders.",
-        "Insert the yellow weight pin into a light calibration weight (30–40 lb for your first session)."
+        "Insert the yellow weight pin into a light calibration weight (25–40 lb / 11.5–18.0 kg for your first session)."
       ],
       howToUse: [
         "Sit with your head, upper back, and glutes pressed firmly against the pad. Plant both feet flat on the floor.",
@@ -36,12 +43,14 @@
       category: "machine",
       image: "images/equipment/vr1_pulldown.jpg",
       locationTip: "Tall overhead dual-arm machine beside the wooden pillar.",
-      weightRange: "15 – 250 lb (pin-selected)",
-      stepLbs: 10,
+      weightRange: "10 – 220 lb / 4.5 – 100 kg (15 lb pin jumps)",
+      stepLbs: 15,
+      weightStackLbs: CYBEX_VR1_STACK_LBS,
+      weightStackKg: CYBEX_VR1_STACK_KG,
       muscles: { primary: ["Lats (Back Width)"], secondary: ["Upper Back", "Biceps", "Rear Shoulders"] },
       setupSteps: [
         "Adjust the yellow pin on the thigh hold-down pad so it rests snugly over your upper thighs once seated (keeps you anchored).",
-        "Select a starter weight (40–50 lb) using the yellow weight stack pin.",
+        "Select a starter weight (25–40 lb / 11.5–18.0 kg) using the yellow weight stack pin.",
         "Stand up slightly to grip both diverging overhead handles comfortably, then sit down under the thigh pads."
       ],
       howToUse: [
@@ -64,8 +73,10 @@
       category: "machine",
       image: "images/equipment/vr1_leg_press.jpg",
       locationTip: "Seated machine with dual black footplates facing the weight stack.",
-      weightRange: "20 – 400 lb (pin-selected)",
+      weightRange: "10 – 220 lb / 4.5 – 100 kg (15 lb pin jumps)",
       stepLbs: 15,
+      weightStackLbs: CYBEX_VR1_STACK_LBS,
+      weightStackKg: CYBEX_VR1_STACK_KG,
       muscles: { primary: ["Quads", "Glutes"], secondary: ["Hamstrings", "Calves"] },
       setupSteps: [
         "Use the yellow lever/pin behind the backrest to slide the seat forward/backward so your knees sit at ~90° at the start.",
@@ -91,8 +102,10 @@
       category: "machine",
       image: "images/equipment/vr1_leg_extension.jpg",
       locationTip: "Seated leg machine with shin roller near the blue/grey Swiss balls.",
-      weightRange: "15 – 230 lb (pin-selected)",
-      stepLbs: 10,
+      weightRange: "10 – 220 lb / 4.5 – 100 kg (15 lb pin jumps)",
+      stepLbs: 15,
+      weightStackLbs: CYBEX_VR1_STACK_LBS,
+      weightStackKg: CYBEX_VR1_STACK_KG,
       muscles: { primary: ["Quads (Front Thighs)"], secondary: [] },
       setupSteps: [
         "Adjust the back pad so the crease behind your knees lines up directly with the edge of the seat and the machine's pivot dot.",
@@ -118,8 +131,10 @@
       category: "machine",
       image: "images/equipment/vr1_leg_curl.jpg",
       locationTip: "Next to Leg Extension in the corner by the Muscle Pump mural.",
-      weightRange: "15 – 230 lb (pin-selected)",
-      stepLbs: 10,
+      weightRange: "10 – 220 lb / 4.5 – 100 kg (15 lb pin jumps)",
+      stepLbs: 15,
+      weightStackLbs: CYBEX_VR1_STACK_LBS,
+      weightStackKg: CYBEX_VR1_STACK_KG,
       muscles: { primary: ["Hamstrings (Back of Thighs)"], secondary: ["Calves"] },
       setupSteps: [
         "Adjust the backrest so your knee joints align with the yellow pivot axis on the side.",
