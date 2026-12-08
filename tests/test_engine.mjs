@@ -117,9 +117,10 @@ assert.ok(ringHtml.includes("<svg") && ringHtml.includes("3/4"));
 
 // 8. Cybex VR1 exact weight stack stepping & kg label accuracy
 const vr1Chest = exMap.vr1_chest_press;
+const stackArr = Array.from(vr1Chest.weightStackLbs);
 assert.deepEqual(
-  [10, 25, 40, 55, 70, 85, 100, 115, 130, 145, 160, 175, 190, 205, 220],
-  vr1Chest.weightStackLbs
+  stackArr,
+  [10, 25, 40, 55, 70, 85, 100, 115, 130, 145, 160, 175, 190, 205, 220]
 );
 let w = 10;
 const walked = [w];
@@ -127,7 +128,7 @@ for (let i = 0; i < 14; i++) {
   w = Engine.stepExerciseWeight(vr1Chest, w, 1);
   walked.push(w);
 }
-assert.deepEqual(walked, vr1Chest.weightStackLbs, "Stepping up should traverse all 15 Cybex plates");
+assert.deepEqual(walked, stackArr, "Stepping up should traverse all 15 Cybex plates");
 assert.equal(Engine.stepExerciseWeight(vr1Chest, 220, 1), 220, "Should clamp at 220 lb max plate");
 assert.equal(Engine.stepExerciseWeight(vr1Chest, 10, -1), 10, "Should clamp at 10 lb min plate");
 assert.equal(Engine.toDisplayWeightForExercise(vr1Chest, 10, "kg"), 4.5);
